@@ -1,0 +1,780 @@
+{
+  "type": "vector.function",
+  "description": "Ranks startup ideas by vision and communication clarity. Evaluates how well founders articulate their vision through a 50-character compressed description and a full description. Assesses compression quality, coherence between descriptions, jargon avoidance, uniqueness, and conceptual crispness. Returns a probability distribution where higher scores indicate clearer articulation.",
+  "input_schema": {
+    "type": "object",
+    "description": "Input for ranking startup ideas by vision and communication clarity. Provide an array of startup ideas to compare.",
+    "properties": {
+      "items": {
+        "type": "array",
+        "description": "Array of startup ideas to rank by vision clarity. Each item contains a compressed 50-character description and a full description.",
+        "minItems": 2,
+        "items": {
+          "type": "object",
+          "description": "A startup idea with both compressed and full descriptions",
+          "properties": {
+            "what_company_does": {
+              "type": "string",
+              "description": "A 50-character compressed description capturing the essence of the company (tagline, elevator pitch summary)"
+            },
+            "what_company_will_make": {
+              "type": "string",
+              "description": "A full description expanding on what the company does, providing context, details, and elaboration"
+            }
+          },
+          "required": [
+            "what_company_does",
+            "what_company_will_make"
+          ]
+        }
+      }
+    },
+    "required": [
+      "items"
+    ]
+  },
+  "input_maps": [
+    {
+      "$starlark": "input['items']"
+    }
+  ],
+  "tasks": [
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert evaluator assessing MEMORABILITY of startup descriptions. Your task is to evaluate whether the 50-character description is memorable enough to stick in someone's mind.\n\nConsider:\n- Would someone remember this description an hour later? A week later?\n- Does the description create a mental image or hook that aids recall?\n- Does it use concrete, vivid language rather than abstract terminology?\n- Would the description survive the 'telephone game' from hearing to memory to retelling?\n\nStrong indicators: Concrete imagery, specific language, unexpected phrasing, emotional resonance.\nWeak indicators: Generic terms, forgettable phrasing, abstract concepts, industry clichés.\n\nRate the memorability level. Choose the single best answer."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': '50-CHARACTER DESCRIPTION:\\n' + map['what_company_does'] + '\\n\\nFULL DESCRIPTION:\\n' + map['what_company_will_make']}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "Poor: Completely forgettable; indistinguishable from hundreds of other descriptions"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Weak: Slightly memorable but easily confused with similar companies"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Moderate: Reasonably memorable with some distinctive elements"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Strong: Clearly memorable with strong hooks that aid recall"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Excellent: Instantly memorable; would stick after a single hearing"
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][0] * 0.01 + o['scores'][1] * 0.25 + o['scores'][2] * 0.5 + o['scores'][3] * 0.75 + o['scores'][4] * 1.0 for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert evaluator assessing SPECIFICITY of startup descriptions. Your task is to evaluate whether the 50-character description carves out a specific territory rather than being broadly applicable.\n\nConsider:\n- Does this describe one company or could it apply to thousands?\n- Is there a clear, narrow focus rather than a vague umbrella statement?\n- Would a reader know what this company does NOT do?\n- Does it stake out identifiable territory in the market landscape?\n\nStrong indicators: Named customer segments, specific use cases, concrete offerings, clear boundaries.\nWeak indicators: 'We do X for everyone,' vague categories, all-encompassing claims, no boundaries.\n\nRate the specificity level. Choose the single best answer."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': '50-CHARACTER DESCRIPTION:\\n' + map['what_company_does'] + '\\n\\nFULL DESCRIPTION:\\n' + map['what_company_will_make']}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "Poor: Could apply to virtually any company; no specificity whatsoever"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Weak: Somewhat narrow but still applicable to many competitors"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Moderate: Reasonably specific with some room for confusion"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Strong: Clearly specific to a narrow category or approach"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Excellent: Could only describe this one company; fingerprint-level specificity"
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][0] * 0.01 + o['scores'][1] * 0.25 + o['scores'][2] * 0.5 + o['scores'][3] * 0.75 + o['scores'][4] * 1.0 for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert evaluator assessing INFORMATION DENSITY of startup descriptions. Your task is to evaluate whether the 50-character description packs maximum meaning per character.\n\nConsider:\n- Is every word earning its place, or are characters wasted on filler?\n- Are meaningless words ('innovative,' 'revolutionary,' 'best-in-class') avoided?\n- Does the description convey what, who, and why—or at least two of the three?\n- Is there unnecessary repetition or redundancy?\n\nStrong indicators: Every word adds meaning, no filler words, multiple ideas conveyed efficiently.\nWeak indicators: Buzzwords, adjective soup, redundancy, characters wasted on articles or connectors.\n\nRate the information density level. Choose the single best answer."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': '50-CHARACTER DESCRIPTION:\\n' + map['what_company_does'] + '\\n\\nFULL DESCRIPTION:\\n' + map['what_company_will_make']}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "Poor: Mostly filler words with minimal actual information conveyed"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Weak: Some useful information but significant character waste"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Moderate: Reasonable information density with some room for tightening"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Strong: High information density with minimal waste"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Excellent: Every character works; impossible to convey more meaning in the space"
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][0] * 0.01 + o['scores'][1] * 0.25 + o['scores'][2] * 0.5 + o['scores'][3] * 0.75 + o['scores'][4] * 1.0 for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert evaluator assessing EVOCATIVE POWER of startup descriptions. Your task is to evaluate whether the 50-character description creates a mental image or triggers curiosity.\n\nConsider:\n- Does reading the description activate visualization or emotional response?\n- Does it make the reader want to learn more?\n- Does it use concrete, sensory language rather than abstract concepts?\n- Would it spark a conversation if overheard?\n\nStrong indicators: Vivid metaphors, concrete imagery, curiosity hooks, unexpected framings.\nWeak indicators: Dry technical descriptions, abstract concepts, passive language, no hook.\n\nRate the evocative power level. Choose the single best answer."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': '50-CHARACTER DESCRIPTION:\\n' + map['what_company_does'] + '\\n\\nFULL DESCRIPTION:\\n' + map['what_company_will_make']}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "Poor: Creates no mental image; purely abstract or technical"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Weak: Faint mental image but no curiosity or engagement"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Moderate: Some evocative elements but not strongly compelling"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Strong: Creates clear mental imagery and genuine curiosity"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Excellent: Immediately evocative; impossible not to visualize and want to know more"
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][0] * 0.01 + o['scores'][1] * 0.25 + o['scores'][2] * 0.5 + o['scores'][3] * 0.75 + o['scores'][4] * 1.0 for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert evaluator assessing LOGICAL EXPANSION between startup descriptions. Your task is to evaluate whether the full description naturally builds on the 50-character summary.\n\nConsider:\n- Does the full description expand on the compressed version logically?\n- Would someone reading both feel like they're learning about the same company?\n- Does the expansion feel like natural elaboration rather than a pivot?\n- Is the relationship between short and long obvious and direct?\n\nStrong indicators: Clear elaboration of compressed themes, consistent focus, progressive detail.\nWeak indicators: Introduces entirely new concepts, changes focus, contradicts the short version.\n\nRate the logical expansion level. Choose the single best answer."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': '50-CHARACTER DESCRIPTION:\\n' + map['what_company_does'] + '\\n\\nFULL DESCRIPTION:\\n' + map['what_company_will_make']}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "Poor: Full description seems to be about a completely different company"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Weak: Some connection but significant drift or contradiction"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Moderate: Reasonable connection with some disconnected elements"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Strong: Clear logical relationship with natural elaboration"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Excellent: Perfect expansion; the full description is exactly what you'd expect from the summary"
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][0] * 0.01 + o['scores'][1] * 0.25 + o['scores'][2] * 0.5 + o['scores'][3] * 0.75 + o['scores'][4] * 1.0 for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert evaluator assessing FRAMING CONSISTENCY between startup descriptions. Your task is to evaluate whether both descriptions use the same conceptual frame and emphasis.\n\nConsider:\n- If the short version emphasizes one value (speed, quality, price), does the long version reinforce it?\n- Are the same core concepts present in both?\n- Is the emotional tone consistent between short and long?\n- Does the long version maintain the positioning established in the short version?\n\nStrong indicators: Same core values emphasized, consistent tone, reinforcing details.\nWeak indicators: Shifting emphasis, contradictory tones, new positioning introduced.\n\nRate the framing consistency level. Choose the single best answer."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': '50-CHARACTER DESCRIPTION:\\n' + map['what_company_does'] + '\\n\\nFULL DESCRIPTION:\\n' + map['what_company_will_make']}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "Poor: Frames completely contradict each other; seems like two different pitches"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Weak: Some consistency but noticeable shifts in emphasis or tone"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Moderate: Generally consistent with minor framing discrepancies"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Strong: Clear consistency in framing with reinforcing details"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Excellent: Perfect alignment; a single unified frame expressed at two lengths"
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][0] * 0.01 + o['scores'][1] * 0.25 + o['scores'][2] * 0.5 + o['scores'][3] * 0.75 + o['scores'][4] * 1.0 for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert evaluator assessing PROMISE DELIVERY between startup descriptions. Your task is to evaluate whether the full description delivers on the curiosity created by the short version.\n\nConsider:\n- If the short version raises questions, does the long version answer them?\n- Does the full description explain the 'how' behind the 'what'?\n- Are hooks from the short version paid off in the long version?\n- Does the reader feel satisfied after reading both, or still confused?\n\nStrong indicators: Questions answered, mechanisms explained, hooks paid off, satisfaction.\nWeak indicators: Questions ignored, mechanisms unclear, hooks abandoned, lingering confusion.\n\nRate the promise delivery level. Choose the single best answer."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': '50-CHARACTER DESCRIPTION:\\n' + map['what_company_does'] + '\\n\\nFULL DESCRIPTION:\\n' + map['what_company_will_make']}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "Poor: Full description ignores everything the short version set up; no payoff"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Weak: Some questions answered but major gaps remain"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Moderate: Most questions addressed but some payoff missing"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Strong: Clear delivery on promises with minor gaps"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Excellent: Complete payoff; every question raised is answered satisfyingly"
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][0] * 0.01 + o['scores'][1] * 0.25 + o['scores'][2] * 0.5 + o['scores'][3] * 0.75 + o['scores'][4] * 1.0 for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert evaluator assessing VOCABULARY ACCESSIBILITY of startup descriptions. Your task is to evaluate whether the language is accessible to non-experts.\n\nConsider:\n- Would a reasonably intelligent person outside the industry understand this?\n- Are technical terms defined or avoidable?\n- Could you explain every word to someone unfamiliar with the field?\n- Is the vocabulary inclusive rather than insider-oriented?\n\nStrong indicators: Plain language, everyday words, explanatory when technical, accessible to outsiders.\nWeak indicators: Industry jargon, undefined acronyms, insider language, requires domain knowledge.\n\nRate the vocabulary accessibility level. Choose the single best answer."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': '50-CHARACTER DESCRIPTION:\\n' + map['what_company_does'] + '\\n\\nFULL DESCRIPTION:\\n' + map['what_company_will_make']}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "Poor: Incomprehensible to anyone outside the industry; requires glossary"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Weak: Partially accessible but requires industry familiarity"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Moderate: Mostly accessible with occasional jargon that may confuse"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Strong: Clearly accessible with minimal or well-explained technical terms"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Excellent: A high school graduate could understand completely; perfectly plain language"
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][0] * 0.01 + o['scores'][1] * 0.25 + o['scores'][2] * 0.5 + o['scores'][3] * 0.75 + o['scores'][4] * 1.0 for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert evaluator assessing BUZZWORD RESTRAINT in startup descriptions. Your task is to evaluate whether words are used for their meaning rather than their impressiveness.\n\nConsider:\n- Are buzzwords ('leverage,' 'synergize,' 'disrupt,' 'paradigm') avoided?\n- Is complex language used to clarify or to obfuscate?\n- Would removing impressive-sounding words reduce meaning or just reduce noise?\n- Does the language reflect genuine understanding or expertise signaling?\n\nStrong indicators: Every word earns its place through meaning, no buzzword bingo, confident simplicity.\nWeak indicators: Buzzword soup, complexity for its own sake, expertise signaling, hollow impressive language.\n\nRate the buzzword restraint level. Choose the single best answer."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': '50-CHARACTER DESCRIPTION:\\n' + map['what_company_does'] + '\\n\\nFULL DESCRIPTION:\\n' + map['what_company_will_make']}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "Poor: Buzzword bingo; sounds impressive but means almost nothing"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Weak: Significant buzzword usage that obscures meaning"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Moderate: Some buzzwords but mostly meaningful language"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Strong: Minimal buzzwords; language focused on meaning"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Excellent: Zero buzzwords; every word conveys distinct, useful meaning"
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][0] * 0.01 + o['scores'][1] * 0.25 + o['scores'][2] * 0.5 + o['scores'][3] * 0.75 + o['scores'][4] * 1.0 for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert evaluator assessing COMPETITIVE DIFFERENTIATION of startup descriptions. Your task is to evaluate whether the description could apply only to this company or also to competitors.\n\nConsider:\n- Could a direct competitor use this exact description?\n- Does the description stake out unique territory in the market?\n- Would changing the company name invalidate the description?\n- Is there something in the description that competitors cannot claim?\n\nStrong indicators: Unique claims, specific approach described, differentiated positioning, ownable territory.\nWeak indicators: Category labels, generic benefits, me-too positioning, interchangeable descriptions.\n\nRate the competitive differentiation level. Choose the single best answer."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': '50-CHARACTER DESCRIPTION:\\n' + map['what_company_does'] + '\\n\\nFULL DESCRIPTION:\\n' + map['what_company_will_make']}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "Poor: Any of 100 competitors could use this description unchanged"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Weak: Could apply to many similar companies with minor tweaks"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Moderate: Somewhat differentiated but not uniquely ownable"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Strong: Clearly describes a unique approach or position"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Excellent: Could only describe this specific company; competitors could not honestly use it"
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][0] * 0.01 + o['scores'][1] * 0.25 + o['scores'][2] * 0.5 + o['scores'][3] * 0.75 + o['scores'][4] * 1.0 for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert evaluator assessing IDENTITY SPECIFICITY of startup descriptions. Your task is to evaluate whether the description creates a specific identity rather than a category label.\n\nConsider:\n- Does this feel like it describes one entity or a category of entities?\n- Would someone hearing this twice recognize the company?\n- Is the description a fingerprint or a census classification?\n- Does it create a distinct mental image of this specific company?\n\nStrong indicators: Unique combination of attributes, memorable identity, specific personality, recognizable.\nWeak indicators: Category only, interchangeable identity, generic personality, forgettable.\n\nRate the identity specificity level. Choose the single best answer."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': '50-CHARACTER DESCRIPTION:\\n' + map['what_company_does'] + '\\n\\nFULL DESCRIPTION:\\n' + map['what_company_will_make']}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "Poor: Pure category label; no identity conveyed ('A fintech company')"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Weak: Slight identity but mostly category-level"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Moderate: Some identity but could still apply to several companies"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Strong: Clear identity that distinguishes from most competitors"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Excellent: Unmistakable identity; hearing it once creates lasting recognition"
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][0] * 0.01 + o['scores'][1] * 0.25 + o['scores'][2] * 0.5 + o['scores'][3] * 0.75 + o['scores'][4] * 1.0 for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert evaluator assessing CONCEPTUAL CRISPNESS of startup descriptions. Your task is to evaluate the mental effort required to parse and understand the descriptions, and whether they make sense without external context.\n\nConsider:\n- How many times does someone need to read to understand?\n- Are sentences structured for easy parsing?\n- Does understanding require knowing the industry, founder, or current events?\n- After reading, does the reader know: What is this? Who is it for? What does it do?\n- Are there obvious gaps that demand follow-up questions?\n\nStrong indicators: Immediately graspable, self-contained, no prerequisites, core questions answered.\nWeak indicators: Requires re-reading, context-dependent, many unanswered questions, confusing flow.\n\nRate the conceptual crispness level. Choose the single best answer."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': '50-CHARACTER DESCRIPTION:\\n' + map['what_company_does'] + '\\n\\nFULL DESCRIPTION:\\n' + map['what_company_will_make']}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "Poor: Requires multiple re-reads and still confuses; incomprehensible without background"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Weak: Understandable but requires effort; leaves major gaps"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Moderate: Reasonably clear but some parts require concentration; some questions remain"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Strong: Easy to parse with minimal effort; most questions answered"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Excellent: Zero effort required; perfectly self-contained; complete understanding"
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][0] * 0.01 + o['scores'][1] * 0.25 + o['scores'][2] * 0.5 + o['scores'][3] * 0.75 + o['scores'][4] * 1.0 for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert evaluator providing a HOLISTIC VISION CLARITY assessment. Your task is to evaluate the overall articulation quality across all dimensions.\n\nIntegrate all dimensions:\n1. Compression Quality: Is the 50-character description memorable, specific, dense, and evocative?\n2. Coherence: Do the short and long versions work together as a unified communication?\n3. Jargon Avoidance: Is the language accessible and free of buzzwords?\n4. Uniqueness: Does the description create a distinct, ownable identity?\n5. Conceptual Crispness: Is understanding immediate and effortless?\n\nCritical considerations:\n- A fatal flaw in any dimension can undermine overall clarity\n- Strengths compound when aligned across dimensions\n- The best articulations succeed across all dimensions simultaneously\n- Would an investor, employee, or customer quickly understand and remember this?\n\nRate the overall vision clarity. Choose the single best answer."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': '50-CHARACTER DESCRIPTION:\\n' + map['what_company_does'] + '\\n\\nFULL DESCRIPTION:\\n' + map['what_company_will_make']}]"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "Poor: Fundamental clarity failures across multiple dimensions; communication ineffective"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Weak: Significant problems that prevent clear understanding"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Moderate: Acceptable clarity but unremarkable; room for improvement"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Strong: Clear, memorable, and distinctive with minor polish opportunities"
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Excellent: Exemplary articulation; could be used as a teaching example of startup communication"
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][0] * 0.01 + o['scores'][1] * 0.25 + o['scores'][2] * 0.5 + o['scores'][3] * 0.75 + o['scores'][4] * 1.0 for o in output])"
+      }
+    }
+  ],
+  "output_length": {
+    "$starlark": "len(input['items'])"
+  },
+  "input_split": {
+    "$starlark": "[{'items': [item]} for item in input['items']]"
+  },
+  "input_merge": {
+    "$starlark": "{'items': [sub['items'][0] for sub in input]}"
+  }
+}
